@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Decole! — Versão Turbinada</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg1:#071225; --bg2:#0b1630; --card:#0f1b33; --muted:#9fb0cc; --accent:#7dd3fc; --accent-2:#a78bfa; --ok:#34d399; --danger:#fb7185; --glass: rgba(255,255,255,.04);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:'Outfit',system-ui,Segoe UI,Roboto,Arial; background: radial-gradient(1200px 800px at 70% 10%, rgba(18,34,68,.25), transparent 60%), linear-gradient(180deg,var(--bg2),var(--bg1)); color: #e6edf7}
+    .wrap{width:min(980px,94vw);margin:28px auto;display:grid;gap:16px}
+    header{display:grid;gap:6px;text-align:center}
+    h1{margin:0;font-size:clamp(1.4rem,1rem+2vw,2.1rem);font-weight:700}
+    .subtitle{margin:0;color:var(--muted);font-size:0.96rem}
+
+    /* Card */
+    .board{background:linear-gradient(180deg, rgba(255,255,255,.02), transparent);border:1px solid rgba(255,255,255,.06);padding:16px;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+    .hud{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .stat{padding:6px 10px;border-radius:999px;background:var(--glass);border:1px solid rgba(255,255,255,.06);font-weight:700}
+    .countdown{font-weight:800;font-size:clamp(2.4rem,8vw,5rem);letter-spacing:2px;text-align:center}
+
+    .scene{position:relative;height:min(58vh,520px);min-height:320px;border-radius:12px;background:linear-gradient(0deg,#061127 0%, #081224 50%);overflow:hidden;display:grid;align-items:end;justify-items:center;padding-bottom:56px;border:1px solid rgba(255,255,255,.04)}
+    .pad{position:absolute;left:0;right:0;bottom:0;height:64px;background:linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.01));display:grid;place-items:center}
+
+    .rocket{width:clamp(80px,13vw,140px);aspect-ratio:1/2.2;transition:transform .12s ease}
+    .flame{position:absolute;bottom:-24px;left:50%;transform:translateX(-50%);width:18px;height:28px;border-radius:50%;opacity:0;filter:blur(0.6px);}
+    .ignite .flame{opacity:1;animation:flicker .12s infinite alternate}
+    @keyframes flicker{from{transform:translateX(-50%) scale(1)}to{transform:translateX(-50%) scale(1.14)}}
+
+    .liftoff .rocket{animation:ascend 3.8s cubic-bezier(.2,.6,.1,1) forwards}
+    @keyframes ascend{0%{transform:translateY(0)}10%{transform:translateY(-10px)}100%{transform:translateY(-120vh)}}
+
+    .controls{display:flex;gap:12px;align-items:center;justify-content:center;margin-top:12px}
+    .btn{padding:10px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.08);background:linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02));cursor:pointer;font-weight:700}
+    .btn.primary{background:linear-gradient(180deg, rgba(125,211,252,.14), rgba(167,139,250,.06));border-color:rgba(125,211,252,.28)}
+    .hint{color:var(--muted);font-size:0.95rem}
+
+    .progress{height:10px;width:100%;background:rgba(255,255,255,.06);border-radius:999px;overflow:hidden;border:1px solid rgba(255,255,255,.08)}
+    .bar{height:100%;transform-origin:left;transform:scaleX(1);transition:transform .18s linear;background:linear-gradient(90deg,var(--accent),var(--accent-2))}
+
+    /* Time limit bar */
+    .timewrap{display:flex;gap:10px;align-items:center}
+    .timebar{height:8px;width:160px;background:rgba(255,255,255,.04);border-radius:999px;overflow:hidden;border:1px solid rgba(255,255,255,.06)}
+    .timefill{height:100%;transform-origin:left;transform:scaleX(1);transition:transform .12s linear;background:linear-gradient(90deg,#f59e0b,#fb7185)}
+
+    /* Ranking */
+    .rank{margin-top:12px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+    .rank-list{min-width:180px;background:rgba(255,255,255,.02);padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,.04)}
+    .rank-list h4{margin:0 0 8px 0;font-size:0.95rem}
+    .rank-list ol{margin:0;padding-left:18px;color:var(--muted)}
+
+    /* Asteroids */
+    .asteroid{position:absolute;width:36px;height:36px;border-radius:50%;background:linear-gradient(180deg,#6b7280,#374151);box-shadow:inset -4px -4px 8px rgba(0,0,0,.4);}
+
+    /* Mobile tweaks */
+    @media (max-width:560px){.hud{flex-direction:column;gap:8px}.stat{font-size:0.9rem}.controls{flex-direction:column}.timebar{width:120px}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <h1>Decole! — Versão Turbinada</h1>
+      <p class="subtitle">Aperte <strong>barra de espaço</strong> ou toque no botão. Tem limite de tempo por toque, sons, obstáculos e ranking local (top 5).</p>
+    </header>
+
+    <section class="board" aria-live="polite">
+      <div class="hud">
+        <div class="stat" id="presses">Toques: 0</div>
+        <div class="countdown" id="count">10</div>
+        <div class="stat" id="best">Recorde: —</div>
+      </div>
+
+      <div style="height:8px;margin:8px 0;" class="progress" aria-hidden="true"><div class="bar" id="bar"></div></div>
+
+      <div class="scene" id="scene" aria-label="Plataforma de lançamento">
+        <div class="rocket" id="rocket" role="img" aria-label="Nave espacial">
+          <svg viewBox="0 0 120 260" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs>
+              <linearGradient id="body2" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#e2e8f0"/><stop offset="100%" stop-color="#94a3b8"/></linearGradient>
+              <linearGradient id="tip2" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#a78bfa"/><stop offset="100%" stop-color="#7dd3fc"/></linearGradient>
+            </defs>
+            <path d="M60 0 C30 40 30 80 60 80 C90 80 90 40 60 0Z" fill="url(#tip2)"/>
+            <rect x="35" y="75" width="50" height="120" rx="24" fill="url(#body2)"/>
+            <circle cx="60" cy="120" r="14" fill="#0ea5e9" stroke="#e2e8f0" stroke-width="4"/>
+            <path d="M35 150 L15 185 L35 185 Z" fill="#7dd3fc"/>
+            <path d="M85 150 L105 185 L85 185 Z" fill="#a78bfa"/>
+            <rect x="50" y="195" width="20" height="26" rx="6" fill="#475569"/>
+          </svg>
+          <div class="flame" id="flame"></div>
+        </div>
+        <div class="pad"></div>
+      </div>
+
+      <div class="controls">
+        <button class="btn primary" id="tap">Apertar</button>
+        <div class="timewrap">
+          <div class="hint" id="hint">Pressione espaço • 10 para decolar</div>
+          <div class="timebar" aria-hidden="true"><div class="timefill" id="timefill"></div></div>
+        </div>
+        <button class="btn" id="reset">Reiniciar</button>
+      </div>
+
+      <div class="rank">
+        <div class="rank-list" id="rankPanel">
+          <h4>Top 5 (menos toques é melhor)</h4>
+          <ol id="ranking"></ol>
+        </div>
+        <div style="flex:1"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // ===== Config =====
+    const START_AT = 100;          // contagem inicial
+    const TIME_PER_PRESS = 2.0;   // segundos máximos por toque
+    const ASTEROID_COUNT = 6;     // quantos asteroides criar durante subida
+    const ASTEROID_SPEED_MIN = 2400; // ms travel
+    const ASTEROID_SPEED_MAX = 4200; // ms travel
+    const TOP_LIMIT = 5; // ranking size
+
+    // ===== DOM =====
+    const countEl = document.getElementById('count');
+    const pressesEl = document.getElementById('presses');
+    const bestEl = document.getElementById('best');
+    const hintEl = document.getElementById('hint');
+    const barEl = document.getElementById('bar');
+    const scene = document.getElementById('scene');
+    const rocket = document.getElementById('rocket');
+    const flame = document.getElementById('flame');
+    const tapBtn = document.getElementById('tap');
+    const resetBtn = document.getElementById('reset');
+    const timefill = document.getElementById('timefill');
+    const rankingEl = document.getElementById('ranking');
+
+    // ===== State =====
+    let count = START_AT;
+    let presses = 0;
+    let launched = false;
+    let spaceDown = false;
+    let timeLeft = TIME_PER_PRESS;
+    let timeTimer = null;
+    let asteroids = [];
+    let best = Number(localStorage.getItem('launchBest') || 0);
+    let rankings = JSON.parse(localStorage.getItem('launchRanks') || '[]');
+
+    // ===== WebAudio for sounds (no external files) =====
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playIgnite(){
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type='sawtooth'; o.frequency.setValueAtTime(120, audioCtx.currentTime);
+      g.gain.setValueAtTime(0, audioCtx.currentTime);
+      o.connect(g); g.connect(audioCtx.destination);
+      g.gain.linearRampToValueAtTime(0.08, audioCtx.currentTime+0.01);
+      o.frequency.exponentialRampToValueAtTime(500, audioCtx.currentTime+0.45);
+      g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime+0.8);
+      o.start(); o.stop(audioCtx.currentTime+0.9);
+    }
+    function playLaunch(){
+      const o1 = audioCtx.createOscillator(); const o2 = audioCtx.createOscillator();
+      const g = audioCtx.createGain(); g.gain.value = 0.06;
+      o1.type='sine'; o1.frequency.value=220;
+      o2.type='square'; o2.frequency.value=90;
+      o1.connect(g); o2.connect(g); g.connect(audioCtx.destination);
+      o1.frequency.exponentialRampToValueAtTime(80, audioCtx.currentTime+2.8);
+      o2.frequency.exponentialRampToValueAtTime(32, audioCtx.currentTime+2.8);
+      o1.start(); o2.start(); o1.stop(audioCtx.currentTime+3.2); o2.stop(audioCtx.currentTime+3.2);
+    }
+    function playFail(){
+      const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
+      o.type='square'; o.frequency.value=160; g.gain.value=0.08; o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.frequency.exponentialRampToValueAtTime(50, audioCtx.currentTime+0.8); g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime+1);
+      o.stop(audioCtx.currentTime+1);
+    }
+
+    // ===== UI Updates =====
+    function updateUI(){
+      countEl.textContent = count;
+      pressesEl.textContent = `Toques: ${presses}`;
+      bestEl.textContent = best ? `Recorde: ${best} toques` : 'Recorde: —';
+      hintEl.textContent = launched ? 'Em subida — cuidado com asteroides!' : `Pressione espaço • ${count} para decolar`;
+      const progress = Math.max(0, Math.min(1, count / START_AT));
+      barEl.style.transform = `scaleX(${progress})`;
+      timefill.style.transform = `scaleX(${Math.max(0, Math.min(1, timeLeft / TIME_PER_PRESS))})`;
+      renderRanking();
+    }
+
+    // ===== Time-limit logic =====
+    function startTimeTicker(){
+      stopTimeTicker();
+      timeLeft = TIME_PER_PRESS;
+      timeTimer = setInterval(()=>{
+        timeLeft -= 0.90;
+        if(timeLeft <= 0){
+          timeLeft = 0; stopTimeTicker(); failMission('Tempo esgotado!');
+        }
+        updateUI();
+      }, 50);
+    }
+    function stopTimeTicker(){ if(timeTimer){ clearInterval(timeTimer); timeTimer = null } }
+
+    // ===== Press handling =====
+    function press(){
+      if(launched) return;
+      presses++;
+      // reduzir contagem
+      if(count > 0){ count--; rocket.style.transform='translateY(-2px)'; setTimeout(()=>rocket.style.transform='translateY(0)',90); }
+      // reset tempo por toque
+      startTimeTicker();
+      if(count === 0){ igniteAndLaunch(); }
+      updateUI();
+    }
+
+    // ===== Launch / fail =====
+    function igniteAndLaunch(){
+      if(launched) return; launched = true; stopTimeTicker();
+      // salvar recorde
+      if(!best || presses < best){ best = presses; localStorage.setItem('launchBest', String(best)); }
+      // atualizar ranking
+      addRanking({presses, date: new Date().toISOString()});
+      // ignite sound + visual
+      scene.classList.add('ignite'); playIgnite();
+      flame.style.opacity = 1;
+      setTimeout(()=>{
+        scene.classList.add('liftoff'); playLaunch(); spawnAsteroids();
+        // limpar asteroides depois de subida
+        setTimeout(()=>clearAsteroids(), 4200);
+      }, 550);
+    }
+
+    function failMission(reason){
+      if(launched) return; launched = true; stopTimeTicker(); playFail();
+      hintEl.textContent = reason || 'Falha! Tente novamente.';
+      // mostrar efeito leve
+      rocket.style.transform = 'translateY(6px) rotate(-6deg)';
+      rocket.style.transition = 'transform .35s ease';
+      setTimeout(()=>rocket.style.transform='translateY(0) rotate(0deg)',800);
+      // permitir reiniciar
+    }
+
+    // ===== Asteroids (simple) =====
+    function rand(min,max){return Math.random()*(max-min)+min}
+    function spawnAsteroids(){
+      clearAsteroids();
+      for(let i=0;i<ASTEROID_COUNT;i++){
+        const el = document.createElement('div'); el.className='asteroid';
+        // start above top of scene with random x
+        const sceneRect = scene.getBoundingClientRect();
+        const size = rand(20,46); el.style.width = size+'px'; el.style.height = size+'px';
+        const startX = rand(8, sceneRect.width-48);
+        el.style.left = startX + 'px'; el.style.top = '-60px';
+        scene.appendChild(el);
+        const duration = rand(ASTEROID_SPEED_MIN, ASTEROID_SPEED_MAX);
+        // animate via transition
+        requestAnimationFrame(()=>{
+          el.style.transition = `transform ${duration}ms linear`;
+          el.style.transform = `translateY(${sceneRect.height + 120}px) rotate(${rand(90,720)}deg)`;
+        });
+        asteroids.push({el, start:performance.now(), duration});
+        // check collision periodically
+        const check = setInterval(()=>{
+          if(!document.body.contains(el)){ clearInterval(check); return }
+          if(checkCollision(el, rocket)){
+            clearInterval(check);
+            explosionAt(el);
+            failMission('Colidiu com asteroide!');
+          }
+        }, 80);
+      }
+    }
+    function clearAsteroids(){
+      asteroids.forEach(a=>{ try{ a.el.remove(); }catch(e){} }); asteroids = [];
+    }
+    function checkCollision(a,b){
+      if(!a || !b) return false;
+      const ra = a.getBoundingClientRect();
+      const rb = b.getBoundingClientRect();
+      return !(ra.right < rb.left || ra.left > rb.right || ra.bottom < rb.top || ra.top > rb.bottom);
+    }
+    function explosionAt(el){
+      // small flash
+      const flash = document.createElement('div'); flash.style.position='absolute'; flash.style.left=el.style.left; flash.style.top=(parseFloat(el.style.top)||0)+'px'; flash.style.width=el.style.width; flash.style.height=el.style.height; flash.style.borderRadius='50%'; flash.style.background='radial-gradient(circle,#fff, rgba(255,255,255,0.2))'; flash.style.opacity='0.95'; flash.style.pointerEvents='none'; scene.appendChild(flash);
+      setTimeout(()=>flash.remove(),300);
+      el.remove();
+    }
+
+    // ===== Ranking =====
+    function addRanking(entry){
+      rankings.push(entry);
+      // ordenar por toques (menor melhor) e limitar
+      rankings.sort((a,b)=> a.presses - b.presses || new Date(a.date) - new Date(b.date));
+      rankings = rankings.slice(0, TOP_LIMIT);
+      localStorage.setItem('launchRanks', JSON.stringify(rankings));
+      renderRanking();
+    }
+    function renderRanking(){
+      rankingEl.innerHTML = '';
+      if(rankings.length===0){ rankingEl.innerHTML = '<li style="color:var(--muted)">— vazio —</li>'; return }
+      rankings.forEach(r=>{
+        const li = document.createElement('li'); const d = new Date(r.date); li.textContent = `${r.presses} toques — ${d.toLocaleDateString()} ${d.toLocaleTimeString()}`; rankingEl.appendChild(li);
+      });
+    }
+
+    // ===== Controls and events =====
+    function resetGame(){
+      launched=false; count=START_AT; presses=0; stopTimeTicker(); clearAsteroids(); scene.classList.remove('ignite','liftoff'); flame.style.opacity=0; rocket.style.transform='translateY(0)'; updateUI();
+    }
+
+    // keyboard handling with auto-repeat while holding space
+    document.addEventListener('keydown', (e)=>{
+      if(e.code==='Space'){ e.preventDefault(); if(!spaceDown){ spaceDown=true; press(); }}
+    });
+    document.addEventListener('keyup', (e)=>{ if(e.code==='Space'){ e.preventDefault(); spaceDown=false } });
+    setInterval(()=>{ if(spaceDown && !launched && count>0){ press() } }, 110);
+
+    tapBtn.addEventListener('click', ()=>{ // ensure audio context resumed on user gesture
+      if(audioCtx.state==='suspended'){ audioCtx.resume(); }
+      press();
+    });
+    resetBtn.addEventListener('click', resetGame);
+
+    // Prevent page scroll with space
+    window.addEventListener('keydown', (e)=>{ if(e.code==='Space'){ e.preventDefault(); } }, {passive:false});
+
+    // init
+    updateUI();
+    renderRanking();
+  </script>
+</body>
+</html>
